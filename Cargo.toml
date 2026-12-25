@@ -1,0 +1,12 @@
+[package]
+name = "false-zero"
+version = "0.1.0"
+edition = "2024"
+publish = false
+[workspace]
+[dependencies]
+alloy-trie = "0.9"
+alloy-primitives = "1"
+memmap2 = "0.9"
+rayon = "1"
+verified-reads = { path = "../verified-reads" }
