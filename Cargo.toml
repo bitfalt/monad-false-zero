@@ -3,10 +3,13 @@ name = "false-zero"
 version = "0.1.0"
 edition = "2024"
 publish = false
+
+# `tools/` builds vector.json from Monad's snapshot. The root crate and its
+# tests need no snapshot data.
 [workspace]
+exclude = ["tools"]
+
 [dependencies]
-alloy-trie = "0.9"
 alloy-primitives = "1"
-memmap2 = "0.9"
-rayon = "1"
-verified-reads = { path = "../verified-reads" }
+alloy-trie = "0.9"
+serde_json = "1"

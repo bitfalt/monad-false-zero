@@ -1,0 +1,13 @@
+[package]
+name = "false-zero-tools"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+alloy-primitives = "1"
+false-zero = { path = ".." }
+alloy-trie = "0.9"
+rayon = "1"
+serde_json = "1"
+verified-reads = { path = "../../verified-reads" }

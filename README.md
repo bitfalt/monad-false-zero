@@ -1,10 +1,40 @@
 # False zero on Monad storage
 
-Since MIP-8, a Monad storage trie has one leaf per page of 128 slots, under `keccak256(slot >> 7)`. An Ethereum verifier looks under `keccak256(slot)`, finds no leaf, and accepts "this slot is zero".
+Since MIP-8, a Monad storage trie has one leaf per page of 128 slots, under the
+key `keccak256(slot >> 7)`. An unmodified Ethereum verifier asks for the key
+`keccak256(slot)`. For most slots no leaf sits at that key, so the proof of
+absence is valid, and the verifier accepts "this slot is zero".
 
-`cargo run --release` tests alloy-trie 0.9.9, unmodified, on the USDC storage of mainnet block 133,952,414. Result: 20,156 nonzero balances, and a false zero accepted for all 20,156. The same proofs fail against another root.
+This repo holds a self-contained vector for one holder at mainnet block
+133,952,414 (27 KB). `cargo test` checks it with unmodified `alloy-trie` 0.9.9,
+the library Helios uses. No node and no snapshot are needed.
 
-Needs `../verified-reads/out/` (from `rebuild`) and `addresses.txt` (one address per line).
+```
+cargo test --release          # the vector, offline
+cargo test --release -- --nocapture   # with the printed values
+```
 
-- Monad documents that Ethereum-format proofs do not apply and that `eth_getProof` is not supported. This is a silent failure in a verifier that ignores that, not a bug in the Monad client.
-- We found no deployed verifier that is affected. The search was short.
+- `POC.md`: how to run everything, the outputs, the limits.
+- `REPORT.md`: the result, the checks, what remains.
+
+```
+vector.json            one holder: accountProof, storageProof (value 0), honestStorageProof
+src/lib.rs             verify_mpt_proof (the Ethereum rule: no leaf means zero)
+src/bin/proof-server.rs  loopback JSON-RPC server that answers eth_getProof with the false zero
+src/bin/helios-client.rs Helios-style client: JSON-RPC only, reads the balance as 0
+tests/vector.rs        the checks on vector.json
+tests/helios.rs        server and client, end to end on loopback
+tools/                 builds vector.json and counts the false zeros from Monad's snapshot
+```
+
+Measured on USDC at block 133,952,414: 20,156 nonzero balances, a false zero
+accepted for all 20,156, and the same proofs rejected against another root.
+
+## Limits
+
+- This is a potential risk for an unmodified Ethereum verifier, or for a Monad
+  `eth_getProof` that answers in the Ethereum format. MIP-8 states that
+  `eth_getProof` must be updated, and Monad documents `eth_getProof` as not
+  supported today. This is not a bug in the Monad client.
+- The vector is one slot of one contract. The count covers USDC only.
+- No deployed verifier that is affected was found. The search was short.
