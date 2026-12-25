@@ -1,13 +1,15 @@
 # False zero on Monad storage
 
-Since MIP-8, a Monad storage trie has one leaf per page of 128 slots, under the
-key `keccak256(slot >> 7)`. An unmodified Ethereum verifier asks for the key
+Since MIP-8, a Monad storage trie has one leaf per nonempty page of 128 slots,
+under the key `keccak256(slot >> 7)`. An unmodified Ethereum verifier asks for the key
 `keccak256(slot)`. For most slots no leaf sits at that key, so the proof of
 absence is valid, and the verifier accepts "this slot is zero".
 
 This repo holds a self-contained vector for one holder at mainnet block
 133,952,414 (27 KB). `cargo test` checks it with unmodified `alloy-trie` 0.9.9,
-the library Helios uses. No node and no snapshot are needed.
+an Ethereum trie library. After `cargo` fetches the dependencies, no node and no
+snapshot are needed. The vector also proves the real balance against the state
+root. The state root itself comes from the block header of a public RPC.
 
 ```
 cargo test --release          # the vector, offline
@@ -21,9 +23,9 @@ cargo test --release -- --nocapture   # with the printed values
 vector.json            one holder: accountProof, storageProof (value 0), honestStorageProof
 src/lib.rs             verify_mpt_proof (the Ethereum rule: no leaf means zero)
 src/bin/proof-server.rs  loopback JSON-RPC server that answers eth_getProof with the false zero
-src/bin/helios-client.rs Helios-style client: JSON-RPC only, reads the balance as 0
+src/bin/ethereum-client.rs our own small client with the Ethereum rule, reads the balance as 0
 tests/vector.rs        the checks on vector.json
-tests/helios.rs        server and client, end to end on loopback
+tests/loopback.rs      server and client, end to end on loopback
 tools/                 builds vector.json and counts the false zeros from Monad's snapshot
 ```
 

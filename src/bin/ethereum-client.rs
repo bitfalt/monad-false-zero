@@ -1,10 +1,11 @@
-//! A Helios-style light client: JSON-RPC only, no Monad-aware code.
+//! A small client that applies the Ethereum rule to `eth_getProof`: JSON-RPC only,
+//! no Monad-aware code. It is not Helios. It trusts the state root of its RPC.
 //!
-//! It reads a USDC balance slot the way an Ethereum light client does:
+//! It reads a USDC balance slot the way Ethereum tools do:
 //! `eth_getProof`, then `verify_mpt_proof`, with the trie key `keccak256(slot)`
 //! and the rule "no leaf means zero". It answers 0 for a holder that has USDC.
 //!
-//! `cargo run --release --bin helios-client -- --rpc http://127.0.0.1:18545`
+//! `cargo run --release --bin ethereum-client -- --rpc http://127.0.0.1:18545`
 use alloy_primitives::{B256, Bytes, keccak256};
 use alloy_trie::{Nibbles, proof::verify_proof};
 use false_zero::{from_hex, mapping_slot, post_json, rlp, to_hex, verify_mpt_proof};
@@ -101,15 +102,21 @@ fn main() {
         "eth_getProof",
         json!([format!("0x{token_hex}"), [to_hex(slot)], block]),
     )
-    .expect("eth_getProof");
-    let account_proof = nodes(&proof["accountProof"]).expect("accountProof");
-    let storage_proof = nodes(&proof["storageProof"][0]["proof"]).expect("storageProof");
-    let storage_hash: B256 = B256::try_from(
-        bytes(&proof["storageHash"])
-            .expect("storageHash")
-            .as_slice(),
-    )
-    .expect("32 B");
+    .unwrap_or_else(|e| fail(e));
+    let field = |name: &str| {
+        bytes(&proof[name])
+            .unwrap_or_else(|e| fail(format!("eth_getProof has no usable {name}: {e}")))
+    };
+    let word = |name: &str| -> [u8; 32] {
+        field(name)
+            .try_into()
+            .unwrap_or_else(|_| fail(format!("{name} does not have 32 bytes")))
+    };
+    let account_proof =
+        nodes(&proof["accountProof"]).unwrap_or_else(|e| fail(format!("accountProof: {e}")));
+    let storage_proof = nodes(&proof["storageProof"][0]["proof"])
+        .unwrap_or_else(|e| fail(format!("storageProof: {e}")));
+    let storage_hash = B256::from(word("storageHash"));
 
     // 1. The account leaf is in the state trie.
     let nonce: u64 = u64::from_str_radix(
@@ -120,13 +127,13 @@ fn main() {
         16,
     )
     .unwrap_or(0);
-    let balance = bytes(&proof["balance"]).expect("balance");
+    let balance = field("balance");
+    if balance.len() > 32 {
+        fail("balance is too long".into());
+    }
     let mut balance32 = [0u8; 32];
     balance32[32 - balance.len()..].copy_from_slice(&balance);
-    let code_hash: [u8; 32] = bytes(&proof["codeHash"])
-        .expect("codeHash")
-        .try_into()
-        .expect("32 B");
+    let code_hash = word("codeHash");
     let leaf = rlp::account(nonce, &balance32, &storage_hash.0, &code_hash);
     verify_proof(
         state_root,
@@ -141,11 +148,15 @@ fn main() {
         to_hex(storage_hash)
     );
 
-    // 2. The storage slot: the Ethereum way, value 0 means "no leaf".
-    let expected: Option<Vec<u8>> = None; // the proof says there is no leaf
+    // 2. The storage slot, by the Ethereum rule: check the value of the response,
+    // and a zero value means "no leaf".
+    let reported = bytes(&proof["storageProof"][0]["value"])
+        .unwrap_or_else(|e| fail(format!("storage value: {e}")));
+    let mut expected = Vec::new();
+    rlp::put_uint(&mut expected, &reported);
+    let expected = reported.iter().any(|b| *b != 0).then_some(expected);
     let value = verify_mpt_proof(storage_hash, slot, expected.as_deref(), &storage_proof)
         .unwrap_or_else(|e| fail(format!("storage proof: {e}")));
-    let reported = bytes(&proof["storageProof"][0]["value"]).expect("value");
     println!(
         "storage proof: Ok ({} nodes), value field 0x{}, verified value {}",
         storage_proof.len(),
@@ -161,7 +172,7 @@ fn main() {
 
     // 3. What the balance really is, from the same server.
     let found = value
-        .map(|v| v.iter().fold(0u128, |n, b| n << 8 | u128::from(*b)))
+        .map(|_| reported.iter().fold(0u128, |n, b| n << 8 | u128::from(*b)))
         .unwrap_or(0);
     let data = format!(
         "0x70a08231000000000000000000000000{}",
@@ -172,14 +183,18 @@ fn main() {
         "eth_call",
         json!([{ "to": format!("0x{token_hex}"), "data": data }, block]),
     );
-    match truth.map(|t| bytes(&t).map(|b| b.iter().fold(0u128, |n, b| n << 8 | u128::from(*b)))) {
-        Ok(Ok(units)) => println!(
-            "the client reads balance = {found}, eth_call on the same server says {units} ({})",
-            units as f64 / 1e6
-        ),
-        other => println!("the client reads balance = {found}, eth_call did not answer: {other:?}"),
-    }
-    if found == 0 {
+    let units = match truth.and_then(|t| bytes(&t)) {
+        Ok(b) => b.iter().fold(0u128, |n, b| n << 8 | u128::from(*b)),
+        Err(e) => {
+            println!("the client reads balance = {found}");
+            fail(format!("no verdict: the real balance is unknown ({e})"))
+        }
+    };
+    println!(
+        "the client reads balance = {found}, eth_call on the same server says {units} ({})",
+        units as f64 / 1e6
+    );
+    if found == 0 && units != 0 {
         println!("FALSE ZERO ACCEPTED");
     } else {
         println!("no false zero");

@@ -89,6 +89,14 @@ fn handle(mut stream: TcpStream, raw: &Value, upstream: &str) -> Result<(), Stri
             }
             None => forward_or_error(&body, upstream, &id, method),
         },
+        // Offline only: the balance from the vector, which `tests/vector.rs` proves.
+        "eth_call" if upstream.is_empty() => {
+            let units: u64 = raw["trueBalance"]
+                .as_str()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0);
+            json!({ "jsonrpc": "2.0", "id": id, "result": format!("0x{units:064x}") })
+        }
         "eth_getBlockByNumber" => {
             let block = req
                 .get("params")

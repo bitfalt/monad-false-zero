@@ -11,6 +11,8 @@ use alloy_primitives::{B256, Bytes, keccak256};
 use alloy_trie::Nibbles;
 use alloy_trie::proof::{ProofVerificationError, verify_proof};
 
+pub mod page;
+
 /// `keccak256(abi.encode(holder, map_slot))`: the Ethereum key of a mapping
 /// entry.
 pub fn mapping_slot(holder: &[u8; 20], map_slot: u64) -> B256 {
@@ -77,11 +79,15 @@ pub struct Vector {
     pub honest: SlotProof,
     /// Slot 0: `keccak256(0)` is both the Ethereum key and the Monad page key.
     pub slot_zero: Option<SlotProof>,
+    /// Every nonzero slot of the holder's page, as `(offset, value)`. They hash to
+    /// the page commitment in `honest`, so they prove the balance.
+    pub page_slots: Vec<(u8, [u8; 32])>,
 }
 
-/// Verify an `eth_getProof` storage proof the way an Ethereum light client
-/// does (for example Helios): the trie key is `keccak256(slot)`, and a slot
-/// with no leaf has value zero. `None` means zero.
+/// Verify an `eth_getProof` storage proof by the Ethereum rule: the trie key is
+/// `keccak256(slot)`, and a slot with no leaf has value zero. `None` means zero.
+/// Our own wrapper around `alloy_trie`. Helios has a similar function in
+/// `core/src/execution/proof.rs`; this repo does not run Helios.
 pub fn verify_mpt_proof(
     root: B256,
     slot: B256,
@@ -189,6 +195,18 @@ impl Vector {
             )?,
             honest: slot_proof(honest)?,
             slot_zero: slot_zero.map(slot_proof).transpose()?,
+            page_slots: v
+                .get("pageSlots")
+                .and_then(|x| x.as_array())
+                .ok_or("no pageSlots")?
+                .iter()
+                .map(|p| {
+                    let offset = p.get("offset").and_then(|o| o.as_u64()).ok_or("offset")?;
+                    let value = p.get("value").and_then(|x| x.as_str()).ok_or("value")?;
+                    let offset = u8::try_from(offset).map_err(|e| e.to_string())?;
+                    Ok((offset, b256(value)?.0))
+                })
+                .collect::<Result<_, String>>()?,
         })
     }
 }

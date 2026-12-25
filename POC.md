@@ -22,7 +22,7 @@ ethereum verifier result: None = 0, true balance: 165183343 (165.183343)
 proof nodes: 6
 ```
 
-All 7 checks in `tests/vector.rs` pass:
+All 8 checks in `tests/vector.rs` pass:
 
 | check | result |
 | --- | --- |
@@ -33,6 +33,7 @@ All 7 checks in `tests/vector.rs` pass:
 | the honest Monad proof against an Ethereum verifier | `Err(ValueMismatch)` |
 | slot 0 of page 0 | `Ok`, a verifier reads the page commitment `0xa0a16e42...095e38` |
 | the `value` field of the response | `0x0` |
+| the real balance: state root, account, storage root, page commitment, page slots | proven, 165183343 |
 
 `vector.json` holds: `chainId`, `blockNumber`, `stateRoot`, `usdc`,
 `storageRoot`, `holder`, `slot`, `pageKey`, `trueBalance`, `accountValue`,
@@ -46,14 +47,14 @@ network.
 
 `proof-server` answers `eth_getProof` for this holder with the false zero, and
 forwards `eth_call`, `eth_getBlockByNumber` and other methods to
-`https://rpc.monad.xyz`. `helios-client` reads the balance as an Ethereum light
-client does: `eth_getProof`, then `verify_mpt_proof`, trie key
+`https://rpc.monad.xyz`. `ethereum-client` is our own small client. It is not Helios.
+It applies the Ethereum rule: `eth_getProof`, then `verify_mpt_proof`, trie key
 `keccak256(slot)`, no leaf means zero.
 
 ```
 $ cargo run --release --bin proof-server -- --port 18545 &
 proof-server listening on http://127.0.0.1:18545
-$ cargo run --release --bin helios-client -- --rpc http://127.0.0.1:18545
+$ cargo run --release --bin ethereum-client -- --rpc http://127.0.0.1:18545
 chain Some(Some(143)), block 0x7fbf39e, state root 0x8a18302414b6050e57daa217c035e94d8b09f3792bdc5745db8cf127cd37926e
 slot 0x74a2d6b6bc68ecccc737b984bae636aa9f4e87e8b299a29f897d799d4e0b5cc8 = keccak256(abi.encode(0x02ae4716b9d5d48db1445814b0ede39f5c28264b, 9))
 account proof: Ok (8 nodes), storage root 0xbbba44566c5ca4a40bcadca7d2e8b9505faf5b37db54aaa2e809721cc32ffcda
@@ -65,7 +66,7 @@ FALSE ZERO ACCEPTED
 The server log says `eth_getProof -> false zero (value 0x0)`. The `eth_call` went
 to the real Monad node, so the true balance comes from Monad itself.
 
-`tests/helios.rs` runs the same two binaries on loopback, with no network.
+`tests/loopback.rs` runs the same two binaries on loopback, with no network.
 
 ## 3. The full sweep over USDC balances
 

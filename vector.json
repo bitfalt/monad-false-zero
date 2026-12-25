@@ -68,5 +68,11 @@
   "storageRoot": "0xbbba44566c5ca4a40bcadca7d2e8b9505faf5b37db54aaa2e809721cc32ffcda",
   "trueBalance": "165183343",
   "trueBalanceUnits": "165.183343",
-  "usdc": "0x754704bc059f8c67012fed69bc8a327a5aafb603"
+  "usdc": "0x754704bc059f8c67012fed69bc8a327a5aafb603",
+  "pageSlots": [
+    {
+      "offset": 72,
+      "value": "0x0000000000000000000000000000000000000000000000000000000009d87f6f"
+    }
+  ]
 }

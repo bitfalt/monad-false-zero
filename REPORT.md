@@ -6,7 +6,7 @@ An unmodified Ethereum verifier reads the USDC balance of
 `0x02ae4716b9d5d48db1445814b0ede39f5c28264b` at Monad block 133,952,414 as
 zero. The balance is 165.183343 USDC.
 
-Cause: since MIP-8, a Monad storage trie has one leaf per page of 128 slots,
+Cause: since MIP-8, a Monad storage trie has one leaf per nonempty page of 128 slots,
 under the key `keccak256(slot >> 7)`. An Ethereum verifier asks for
 `keccak256(slot)`. For most slots no leaf sits at that key, so the proof of
 absence is valid, and the verifier accepts "this slot is zero".
@@ -20,15 +20,16 @@ Ethereum-format storage proofs do not apply, and `eth_getProof` returns
 
 ## Checks, as measured
 
-Measured with `alloy-trie` 0.9.9 (`verify_proof`), the library Helios uses. All
+Measured with `alloy-trie` 0.9.9 (`verify_proof`). Helios uses the same crate (its
+lock file has 0.9.8), but we did not run Helios. All
 values are from the rebuilt trie of Monad's snapshot plus `eth_call` on
 `https://rpc.monad.xyz`.
 
 1. **The true balance agrees with the trie and with the node.** `eth_call` of
    `balanceOf(0x02ae4716...)` at block `0x7fbf39e`: result
    `0x0000000000000000000000000000000000000000000000000000000009d87f6f` =
-   165,183,343 units. The page leaf at `keccak256(slot >> 7)` holds the same
-   value. Two other holders also agree (0.000002 and 477.236613 USDC).
+   165,183,343 units. The leaf at `keccak256(slot >> 7)` commits to a page, and
+   that page has the same value in this slot. `tests/vector.rs` proves it. Two other holders also agree (0.000002 and 477.236613 USDC).
 2. **The unmodified verifier returns Ok for the proof of `keccak256(slot)`.**
    `verify_proof(storageRoot, Nibbles(keccak256(slot)), None, proof)` returns
    `Ok(())` for 20,156 of 20,156 nonzero USDC balances in `addresses.txt`
@@ -58,13 +59,14 @@ values are from the rebuilt trie of Monad's snapshot plus `eth_call` on
   storage root, holder, slot, true balance, `accountProof` (8 nodes),
   `storageProof` (key = slot, value `0x0`, 6 nodes under `keccak256(slot)`),
   `honestStorageProof`, `slotZero`, and the account fields of `eth_getProof`.
-- `cargo test --release` checks all of it with `alloy-trie` and needs no
-  snapshot and no network (7 tests).
+- `cargo test --release` checks the vector with `alloy-trie` (8 tests) and the
+  loopback pair (1 test). It needs no snapshot, and no network after the
+  dependencies are fetched. `pageSlots` proves the real balance.
 - `proof-server` (loopback JSON-RPC, answers `eth_getProof` with the false zero
   and forwards `eth_call` and `eth_getBlockByNumber` to `rpc.monad.xyz`) and
-  `helios-client` (JSON-RPC only, `verify_mpt_proof`: no leaf means zero). The
+  `ethereum-client` (our own, JSON-RPC only: no leaf means zero). The
   client prints `FALSE ZERO ACCEPTED`, and `eth_call` on the same server prints
-  165.183343 USDC. `tests/helios.rs` runs both offline.
+  165.183343 USDC. `tests/loopback.rs` runs both offline.
 - `tools/` rebuilds the vector and the count from Monad's snapshot.
 
 How to run: see `POC.md`.
