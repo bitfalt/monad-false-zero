@@ -42,8 +42,8 @@ values are from the rebuilt trie of Monad's snapshot plus `eth_call` on
    20,156.
 5. **A verifier that trusts the `value` field is also fooled** when the server
    writes `0x0` there. `vector.json` carries `value: "0x0"` with the proof.
-6. **Slot 0 of a page is a second failure.** `keccak256(0)` is both the Ethereum
-   key of slot 0 and the Monad key of page 0. There `verify_proof` returns `Ok`
+6. **A low slot is a second failure.** `keccak256(s)` is both the Ethereum key of
+   slot `s` and the Monad key of page `s`. The vector shows this for slot 0. There `verify_proof` returns `Ok`
    with the page commitment `0xa0a16e42...095e38` as the value of slot 0: a wrong
    nonzero value.
 7. The account proof is real: `verify_proof(stateRoot, keccak256(usdc),
@@ -84,8 +84,8 @@ audit.
   checks the vector against another root.
 - The server is a local model of a Monad `eth_getProof`. It is not Monad's
   server. Monad answers `Method not found` today.
-- Proof size and the page layout details come from Monad's own rebuild of the
-  state root from snapshot leaves. That rebuild matches the block's state root.
+- The storage trie comes from our own rebuild of the state root from the leaves of
+  Monad's public snapshot. That rebuild matches the block's state root.
 
 Sent to `security@category.xyz` through nightmail (the message is kept outside this repo).
 

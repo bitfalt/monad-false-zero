@@ -121,7 +121,8 @@ trie.
   `eth_getProof` returns `Method not found` today. MIP-8 says `eth_getProof`
   "must be updated to return the modified proof structure".
 - The count covers USDC only, and only the 61,280 addresses in `addresses.txt`.
-- Slot 0 of each page is a different failure: the verifier reads the page
-  commitment as the value of slot 0, not a zero.
+- A low slot is a different failure. Slot `s` and page `s` have the same trie
+  key, so the verifier reads the commitment of page `s` as the value of slot `s`
+  if that page exists. The vector shows this for slot 0.
 - The 20,156 proof checks use one modified root (`root[0] ^ 1`) as the negative
   case. `tests/vector.rs` checks the same against the vector.
