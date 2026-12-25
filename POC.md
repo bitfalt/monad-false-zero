@@ -30,7 +30,7 @@ All 8 checks in `tests/vector.rs` pass:
 | `verify_mpt_proof(storageRoot, slot, None, proof)` | `Ok(None)`, i.e. zero |
 | the same proof against another root | `Err(ValueMismatch)` |
 | the honest Monad proof under `keccak256(slot >> 7)` | `Ok`, value `0xa0615591...839b9` |
-| the honest Monad proof against an Ethereum verifier | `Err(ValueMismatch)` |
+| the honest Monad proof of this balance against an Ethereum verifier | `Err(ValueMismatch)` |
 | slot 0 of page 0 | `Ok`, a verifier reads the page commitment `0xa0a16e42...095e38` |
 | the `value` field of the response | `0x0` |
 | the real balance: state root, account, storage root, page commitment, page slots | proven, 165183343 |
@@ -42,6 +42,9 @@ proof = 6 nodes under `keccak256(slot)`), `honestStorageProof` (the page proof
 under `keccak256(slot >> 7)`), `slotZero`, and the account fields of the
 `eth_getProof` response. It is 27 KB. `cargo test` needs no snapshot and no
 network.
+
+For some small contracts the honest proof also passes as zero:
+`tests/honest_zero.rs`, with `honest-zero.json`.
 
 ## 2. The false zero, as a server returns it
 
@@ -70,7 +73,8 @@ to the real Monad node, so the true balance comes from Monad itself.
 
 ## 3. The full sweep over USDC balances
 
-This part needs Monad's snapshot. `tools/src/bin/make-vector.rs` writes
+This part needs Monad's snapshot, our snapshot reader (`verified-reads`, not
+published) and the address list. It does not run from this repo alone. `tools/src/bin/make-vector.rs` writes
 `vector.json`, and `tools/src/bin/scan.rs` counts the false zeros.
 
 ```

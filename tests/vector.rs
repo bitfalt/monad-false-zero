@@ -83,8 +83,8 @@ fn honest_proof_holds_under_the_monad_key() {
     );
 }
 
-/// The honest Monad proof is an error for an Ethereum verifier: it looks under
-/// `keccak256(slot)`, so it sees a visible failure, not a false zero.
+/// For this balance, the honest Monad proof is an error for an Ethereum verifier.
+/// This is not true for every contract: see `tests/honest_zero.rs`.
 #[test]
 fn ethereum_verifier_rejects_the_honest_monad_proof() {
     let v = vector();

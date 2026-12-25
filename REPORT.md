@@ -36,18 +36,26 @@ values are from the rebuilt trie of Monad's snapshot plus `eth_call` on
    (61,280 addresses, 32,092,672 pages in the USDC trie).
 3. **The same proof is rejected against another root.** `verify_proof` returns
    `Err` for 20,156 of 20,156 when one bit of the root flips.
-4. **The honest Monad proof is an error for the same verifier, not a false
-   accept.** `verify_proof` with the key `keccak256(slot)` and the proof of the
+4. **For these USDC balances, the honest Monad proof is an error for the same
+   verifier.** This is not true for every contract, see 5. `verify_proof` with the key `keccak256(slot)` and the proof of the
    page under `keccak256(slot >> 7)` returns
    `value mismatch at path Nibbles(0xa). got: Some(0xf90211a0...)` for 20,156 of
    20,156.
-5. **A verifier that trusts the `value` field is also fooled** when the server
+5. **For some small contracts, the honest proof also passes as zero.** The proof can
+   end at a leaf or an extension with another path, and that is a valid proof of
+   absence. Example: contract `0x6df212aa4547ff1dd0c573a8f434dc4ca5d5fa79` has one
+   storage page. Its honest proof passes as zero for the nonzero slots 1, 3 and 5
+   (slot 5 holds `0x2a300`). The server must still claim the value 0, because the
+   true value gives an error. `tests/honest_zero.rs` checks this from the state root.
+   An earlier version of this report said that the honest proof always gives an
+   error. That was wrong.
+6. **A verifier that trusts the `value` field is also fooled** when the server
    writes `0x0` there. `vector.json` carries `value: "0x0"` with the proof.
-6. **A low slot is a second failure.** `keccak256(s)` is both the Ethereum key of
+7. **A low slot is a second failure.** `keccak256(s)` is both the Ethereum key of
    slot `s` and the Monad key of page `s`. The vector shows this for slot 0. There `verify_proof` returns `Ok`
    with the page commitment `0xa0a16e42...095e38` as the value of slot 0: a wrong
    nonzero value.
-7. The account proof is real: `verify_proof(stateRoot, keccak256(usdc),
+8. The account proof is real: `verify_proof(stateRoot, keccak256(usdc),
    Some(accountRlp), accountProof)` is `Ok`, and the account leaf carries the
    storage root `0xbbba4456...ffcda`. State root
    `0x8a18302414b6050e57daa217c035e94d8b09f3792bdc5745db8cf127cd37926e` matches
@@ -59,15 +67,18 @@ values are from the rebuilt trie of Monad's snapshot plus `eth_call` on
   storage root, holder, slot, true balance, `accountProof` (8 nodes),
   `storageProof` (key = slot, value `0x0`, 6 nodes under `keccak256(slot)`),
   `honestStorageProof`, `slotZero`, and the account fields of `eth_getProof`.
-- `cargo test --release` checks the vector with `alloy-trie` (8 tests) and the
-  loopback pair (1 test). It needs no snapshot, and no network after the
+- `cargo test --release` checks the vector with `alloy-trie` (8 tests), the
+  honest proof of a small contract (1 test) and the loopback pair (1 test). It needs no snapshot, and no network after the
   dependencies are fetched. `pageSlots` proves the real balance.
 - `proof-server` (loopback JSON-RPC, answers `eth_getProof` with the false zero
   and forwards `eth_call` and `eth_getBlockByNumber` to `rpc.monad.xyz`) and
   `ethereum-client` (our own, JSON-RPC only: no leaf means zero). The
   client prints `FALSE ZERO ACCEPTED`, and `eth_call` on the same server prints
   165.183343 USDC. `tests/loopback.rs` runs both offline.
-- `tools/` rebuilds the vector and the count from Monad's snapshot.
+- `tools/` rebuilds the vectors and the count from Monad's snapshot. It does not
+  build from this repo alone: it needs our snapshot reader, which is not published,
+  and the address list. So the count of 20,156 is our measurement. The two vectors
+  can be checked by anyone.
 
 How to run: see `POC.md`.
 

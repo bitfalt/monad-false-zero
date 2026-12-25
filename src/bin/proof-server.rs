@@ -3,8 +3,8 @@
 //!
 //! `cargo run --release --bin proof-server -- --port 18545`
 //!
-//! It shows what a Monad RPC would return if it answered `eth_getProof` in the
-//! Ethereum format after MIP-8: the account proof is real, the storage proof
+//! It shows what a dishonest or incorrect server could return in the Ethereum
+//! format after MIP-8: the account proof is real, the storage proof
 //! is for the key `keccak256(slot)`, and the value is 0.
 use false_zero::{Vector, to_hex};
 use serde_json::{Value, json};

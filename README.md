@@ -26,11 +26,13 @@ src/bin/proof-server.rs  loopback JSON-RPC server that answers eth_getProof with
 src/bin/ethereum-client.rs our own small client with the Ethereum rule, reads the balance as 0
 tests/vector.rs        the checks on vector.json
 tests/loopback.rs      server and client, end to end on loopback
-tools/                 builds vector.json and counts the false zeros from Monad's snapshot
+tests/honest_zero.rs   a contract whose honest proof passes as zero (honest-zero.json)
+tools/                 builds the vectors and the count. Needs inputs that are not in this repo
 ```
 
 Measured on USDC at block 133,952,414: 20,156 nonzero balances, a false zero
-accepted for all 20,156, and the same proofs rejected against another root.
+accepted for all 20,156, and the same proofs rejected against another root. For some
+small contracts, the honest Monad proof also passes as zero (`tests/honest_zero.rs`).
 
 ## Limits
 
